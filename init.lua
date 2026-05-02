@@ -4,6 +4,7 @@ vim.pack.add({
     'https://github.com/nvim-treesitter/nvim-treesitter-textobjects',
     'https://github.com/jake-stewart/multicursor.nvim',
     'https://github.com/folke/snacks.nvim',
+    'https://github.com/chrisgrieser/nvim-spider',
 })
 
 vim.treesitter.query.add_directive('make-range!', function() end, { force = true })
@@ -32,9 +33,13 @@ now(function()
     opt.shiftwidth = 4
     opt.showmode = false
     opt.softtabstop = 4
+    opt.spelllang = "en_gb"
     opt.splitbelow = true
     opt.splitright = true
     opt.tabstop = 4
+    opt.foldenable = false
+    opt.foldmethod = "expr"
+    opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
     opt.updatetime = 50
     opt.whichwrap = "b,s,<,>,h,l"
     opt.wrap = true
@@ -55,6 +60,8 @@ later(function()
     remap("i", ".", ".<C-g>u")
     remap({ "n", "x" }, "<Leader>y", '"+y')
     remap({ "n", "x" }, "<Leader>Y", '"+y$')
+    remap("v", "<", "<gv")
+    remap("v", ">", ">gv")
     remap("t", "<C-Esc>", "<C-\\><C-n>")
 
     remap("n", "i", function() return #vim.fn.getline(".") == 0 and [["_cc]] or "i" end, { expr = true })
@@ -78,7 +85,7 @@ now(function() require("mini.basics").setup({ mappings = { windows = true } }) e
 
 now(function()
     require('mini.files').setup()
-    remap("n", "<C-o>", function() MiniFiles.open() end)
+    remap("n", "<Leader>o", function() MiniFiles.open() end)
 end)
 
 now(function()
@@ -121,10 +128,23 @@ later(function()
             },
             u = fc(),
             U = fc({ name_pattern = "[%w_]" }),
+            ["`"] = { { "```%w*\n().-\n()```", "`()[^`\n]+()`", } },
             ["*"] = pr("*", "*", { type = "greedy" }),
             ["_"] = pr("_", "_", { type = "greedy" }),
         },
     })
+
+    local move = require("nvim-treesitter-textobjects.move")
+
+    remap({ "n", "x", "o" }, "]f", function() move.goto_next_start("@function.outer", "textobjects") end)
+    remap({ "n", "x", "o" }, "]o", function() move.goto_next_start({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
+    remap({ "n", "x", "o" }, "]F", function() move.goto_next_end("@function.outer", "textobjects") end)
+    remap({ "n", "x", "o" }, "]O", function() move.goto_next_end({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
+    remap({ "n", "x", "o" }, "[f", function() move.goto_previous_start("@function.outer", "textobjects") end)
+    remap({ "n", "x", "o" }, "[o", function() move.goto_previous_start({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
+    remap({ "n", "x", "o" }, "[F", function() move.goto_previous_end("@function.outer", "textobjects") end)
+    remap({ "n", "x", "o" }, "[O", function() move.goto_previous_end({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
+
 end)
 
 later(function()
@@ -166,8 +186,37 @@ later(function()
     remap("n", "<Leader>go", function() MiniDiff.toggle_overlay() end)
 end)
 
-later(function() require('mini.surround').setup({ search_method = 'cover_or_next' }) end)
-later(function() require('mini.pairs').setup({ modes = { insert = true, command = true, terminal = true } }) end)
+later(function()
+    require('mini.surround').setup({
+        mappings = {
+            add = "ys",
+            delete = "ds",
+            find = "",
+            find_left = "",
+            highlight = "",
+            replace = "cs",
+            update_n_lines = "",
+            suffix_last = "l",
+            suffix_next = "n",
+        },
+        search_method = "cover_or_next",
+        custom_surroundings = {
+            ["("] = { output = { left = "(", right = ")" } },
+            [")"] = { output = { left = "( ", right = " )" } },
+            ["["] = { output = { left = "[", right = "]" } },
+            ["]"] = { output = { left = "[ ", right = " ]" } },
+            ["{"] = { output = { left = "{", right = "}" } },
+            ["}"] = { output = { left = "{ ", right = " }" } },
+            ["<"] = { output = { left = "<", right = ">" } },
+            [">"] = { output = { left = "< ", right = " >" } },
+        },
+    })
+
+    remap("x", "s", [[:<C-u>lua MiniSurround.add('visual')<CR>]], { silent = true })
+    vim.keymap.del("x", "ys")
+end)
+
+later(function() require('mini.pairs').setup({ modes = { insert = true, command = true, terminal = false } }) end)
 later(function() require("mini.move").setup({ mappings = { left = "H", down = "J", up = "K", right = "L" } }) end)
 
 later(function()
@@ -207,6 +256,7 @@ later(function()
         end
     end)
 
+    remap("x", "I", "<Esc>`<i")
     remap("v", "M", mc.matchCursors)
 end)
 
@@ -249,4 +299,11 @@ now(function()
     remap({ "n", "x" }, "<Leader>u", function() Snacks.picker.undo() end)
 
     remap({ "n", "x" }, "<Leader>t", function() Snacks.terminal.toggle() end)
+end)
+
+later(function()
+    remap({ "n", "o", "x" }, "w", function() require("spider").motion("w") end)
+    remap({ "n", "o", "x" }, "e", function() require("spider").motion("e") end)
+    remap({ "n", "o", "x" }, "b", function() require("spider").motion("b") end)
+    remap({ "n", "o", "x" }, "ge", function() require("spider").motion("ge") end)
 end)
