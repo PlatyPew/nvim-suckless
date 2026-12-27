@@ -5,6 +5,7 @@ vim.pack.add({
     'https://github.com/jake-stewart/multicursor.nvim',
     'https://github.com/folke/snacks.nvim',
     'https://github.com/chrisgrieser/nvim-spider',
+    { src = 'https://github.com/PlatyPew/nvim-treesitter-locals', version = vim.version.range('*') },
 })
 
 vim.treesitter.query.add_directive('make-range!', function() end, { force = true })
@@ -147,12 +148,17 @@ later(function()
 
 end)
 
-later(function()
+now(function()
     require("mini.completion").setup({
         window = {
             info = { border = "double" },
             signature = { border = "double" },
         },
+    })
+
+    vim.api.nvim_create_autocmd("FileType", {
+        pattern = "snacks_picker_input",
+        callback = function(args) vim.b[args.buf].minicompletion_disable = true end,
     })
 end)
 
@@ -306,4 +312,22 @@ later(function()
     remap({ "n", "o", "x" }, "e", function() require("spider").motion("e") end)
     remap({ "n", "o", "x" }, "b", function() require("spider").motion("b") end)
     remap({ "n", "o", "x" }, "ge", function() require("spider").motion("ge") end)
+end)
+
+later(function()
+    require("nvim-treesitter-locals").setup({
+        lsp = true,
+        highlight_definitions = true,
+        cross_file = true,
+        parsers = true,
+        keymaps = {
+            smart_rename = "gnr",
+            goto_definition = "gnd",
+            goto_declaration = "gnD",
+            goto_implementation = "gni",
+            find_references_xref = "gnx",
+            goto_next_usage = "]]",
+            goto_previous_usage = "[[",
+        },
+    })
 end)
