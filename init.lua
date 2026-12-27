@@ -315,6 +315,8 @@ later(function()
 end)
 
 later(function()
+    vim.api.nvim_set_hl(0, "TSDefinitionUsage", { underline = true })
+
     require("nvim-treesitter-locals").setup({
         lsp = true,
         highlight_definitions = true,
