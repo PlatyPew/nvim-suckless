@@ -1,3 +1,5 @@
+vim.loader.enable()
+
 vim.pack.add({
     { src = 'https://github.com/echasnovski/mini.nvim', version = 'stable' },
     'https://github.com/folke/flash.nvim',
