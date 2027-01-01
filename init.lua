@@ -37,7 +37,6 @@ require("mini.base16").setup({ palette = palette })
 for _, name in ipairs({ "icons", "sessions", "statusline", "tabline", "files" }) do
     require("mini." .. name).setup()
 end
-MiniIcons.mock_nvim_web_devicons()
 
 opt.expandtab = true
 opt.list = true
@@ -53,7 +52,6 @@ opt.updatetime = 50
 opt.whichwrap = "b,s,<,>,h,l"
 opt.wrap = true
 opt.cmdheight = 0
-opt.showcmdloc = "statusline"
 opt.undodir = vim.fn.stdpath("cache") .. "/undotree"
 
 require("mini.completion").setup({
@@ -81,7 +79,7 @@ require("snacks").setup({
 })
 
 vim.schedule(function()
-    for _, name in ipairs({ "align", "bracketed", "cursorword", "extra", "git", "splitjoin", "trailspace" }) do
+    for _, name in ipairs({ "align", "bracketed", "cursorword", "git", "splitjoin", "trailspace" }) do
         require("mini." .. name).setup()
     end
     require("mini.move").setup({ mappings = { left = "H", down = "J", up = "K", right = "L" } })
@@ -172,7 +170,7 @@ vim.schedule(function()
         surroundings[right] = { output = { left = left .. " ", right = " " .. right } }
     end
     require("mini.surround").setup({
-        mappings = { add = "ys", delete = "ds", replace = "cs", find = "", find_left = "", highlight = "", suffix_last = "l", suffix_next = "n" },
+        mappings = { add = "ys", delete = "ds", replace = "cs", find = "", find_left = "", highlight = "" },
         search_method = "cover_or_next",
         custom_surroundings = surroundings,
     })
@@ -204,12 +202,12 @@ vim.schedule(function()
         ["<A-S-down>"] = "2q=j1q=",
         ["<A-left>"] = "1Q[C2Q1q=",
         ["<A-right>"] = "1Q]C2Q1q=",
-        ["<Leader>x"] = "2q=]C2Q1q=",
         ["<C-q>"] = "2q=n1q=" .. noh,
     }) do
         remap("n", lhs, rhs)
         remap("x", lhs, "<Esc>" .. rhs)
     end
+    remap({ "n", "x" }, "<Leader>x", "<Esc>2q=]C2Q1q=", { desc = "Delete cursor" })
     remap("n", "<C-n>", function()
         local continue = has_cursors() and vim.fn.searchcount().exact_match == 1
         return (continue and "2q=1Qn1q=" or "2q=*N1Qn1q=") .. noh
@@ -249,7 +247,6 @@ vim.schedule(function()
             vim.tbl_values(clue.gen_clues),
             { mode = { "n", "x" }, keys = "<Leader>b", desc = "+Buffer" },
             { mode = { "n", "x" }, keys = "<Leader>g", desc = "+Git" },
-            { mode = { "n", "x" }, keys = "<Leader>x", desc = "Delete cursor" },
             { mode = { "n", "x" }, keys = "zq", desc = "Cursor at every {motion}" },
             { mode = "n", keys = "gQ", desc = "Restore cursors" },
         },
