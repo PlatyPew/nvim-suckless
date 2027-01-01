@@ -9,16 +9,12 @@
       "src": "https://github.com/echasnovski/mini.nvim",
       "version": "'stable'"
     },
-    "multicursor.nvim": {
-      "rev": "c574bfc1f7e63dfea3e64b8453c9f7c660127238",
-      "src": "https://github.com/jake-stewart/multicursor.nvim"
-    },
     "nvim-spider": {
       "rev": "38f74f733734566bec3b23a9dcf968a5a5559cd6",
       "src": "https://github.com/chrisgrieser/nvim-spider"
     },
     "nvim-treesitter-locals": {
-      "rev": "7e1fcf2cedf5be8df38fd55834316885fec585a0",
+      "rev": "7971b479a26834f0bc16c16398c6ff712e3c30c1",
       "src": "https://github.com/PlatyPew/nvim-treesitter-locals",
       "version": ">=0.0.0"
     },
@@ -27,7 +23,7 @@
       "src": "https://github.com/nvim-treesitter/nvim-treesitter-textobjects"
     },
     "snacks.nvim": {
-      "rev": "f0b53692ffae53647b2cfd2627e8d9254994fa04",
+      "rev": "b7ad0b6936caf42f8b62602db05b13dcad749783",
       "src": "https://github.com/folke/snacks.nvim"
     }
   }

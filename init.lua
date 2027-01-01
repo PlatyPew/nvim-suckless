@@ -7,15 +7,18 @@ vim.pack.add({
     { src = 'https://github.com/PlatyPew/nvim-treesitter-locals', version = vim.version.range('*') },
 })
 
-vim.treesitter.query.add_directive('make-range!', function() end, { force = true })
-
-local queries = vim.fn.stdpath("data") .. "/site/queries/"
-if not vim.uv.fs_stat(queries .. "jsx/highlights.scm") then
-    vim.system({ "curl", "-fsSL", "--fail-early", "--remove-on-error", "--create-dirs", "-o", queries .. "#1/highlights.scm",
-        "https://raw.githubusercontent.com/romus204/tree-sitter-manager.nvim/966c28dbc68fc99c82c51a64b6ec37f420aab880/runtime/queries/{cpp,go,java,javascript,python,rust,tsx,typescript,zig,ecma,jsx}/highlights.scm" }):wait()
-end
+local query_url = "https://raw.githubusercontent.com/romus204/tree-sitter-manager.nvim/966c28dbc68fc99c82c51a64b6ec37f420aab880/runtime/queries/"
+local query_base = { javascript = "ecma,jsx,", typescript = "ecma,", tsx = "ecma,jsx,typescript," }
 vim.api.nvim_create_autocmd({ "FileType", "LspAttach" }, { callback = function(a)
-    pcall(vim.treesitter.start, a.buf)
+    local lang = vim.treesitter.language.get_lang(vim.bo[a.buf].filetype) or ""
+    if not vim.treesitter.language.add(lang) then return end
+    if #vim.api.nvim_get_runtime_file("queries/" .. lang .. "/highlights.scm", false) == 0 then
+        vim.system({ "curl", "-fsSL", "--fail-early", "--skip-existing", "--remove-on-error", "--max-time", "10", "--create-dirs",
+            "-o", vim.fn.stdpath("data") .. "/site/queries/#1/#2.scm",
+            query_url .. "{" .. (query_base[lang] or "") .. lang .. "}/{folds,highlights}.scm" }):wait()
+    end
+    vim.treesitter.start(a.buf)
+    vim.wo[0][0].foldmethod = "expr"
 end })
 
 local palette = { base00 = "#1e1e2e", base01 = "#181825", base02 = "#313244", base03 = "#45475a", base04 = "#585b70", base05 = "#cdd6f4", base06 = "#f5e0dc", base07 = "#b4befe", base08 = "#f38ba8", base09 = "#fab387", base0A = "#f9e2af", base0B = "#a6e3a1", base0C = "#94e2d5", base0D = "#89b4fa", base0E = "#cba6f7", base0F = "#f2cdcd"}
@@ -43,7 +46,6 @@ opt.softtabstop = 4
 opt.spelllang = "en_gb"
 opt.tabstop = 4
 opt.foldenable = false
-opt.foldmethod = "expr"
 opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 opt.updatetime = 50
 opt.whichwrap = "b,s,<,>,h,l"
@@ -55,18 +57,9 @@ opt.undodir = vim.fn.stdpath("cache") .. "/undotree"
 require("mini.completion").setup({
     window = { info = { border = "double" }, signature = { border = "double" } },
 })
-vim.api.nvim_create_autocmd("FileType", {
-    pattern = "snacks_picker_input",
-    callback = function(args) vim.b[args.buf].minicompletion_disable = true end,
-})
-
 require("snacks").setup({
-    bigfile = {},
-    indent = {},
-    input = {},
-    notifier = {},
-    picker = {},
-    quickfile = {},
+    bigfile = {}, indent = {}, input = {}, notifier = {}, quickfile = {},
+    picker = { win = { input = { b = { minicompletion_disable = true } } } },
     dashboard = {
         preset = {
             header = [[
@@ -108,8 +101,8 @@ vim.schedule(function()
     remap("t", "<C-Esc>", "<C-\\><C-n>")
 
     remap("n", "i", function() return not has_cursors() and #vim.fn.getline(".") == 0 and [["_cc]] or "i" end, { expr = true })
-    remap("i", "<Tab>", function() return vim.fn.pumvisible() == 1 and "<C-n>" or "<Tab>" end, { expr = true, noremap = true })
-    remap("i", "<S-Tab>", function() return vim.fn.pumvisible() == 1 and "<C-p>" or "<S-Tab>" end, { expr = true, noremap = true })
+    remap("i", "<Tab>", function() return vim.fn.pumvisible() == 1 and "<C-n>" or "<Tab>" end, { expr = true })
+    remap("i", "<S-Tab>", function() return vim.fn.pumvisible() == 1 and "<C-p>" or "<S-Tab>" end, { expr = true })
 
     vim.api.nvim_create_user_command("W", "write !sudo tee %", {})
 
@@ -242,21 +235,20 @@ vim.schedule(function()
             goto_previous_usage = "[[",
         },
     })
+    local highlight = require("nvim-treesitter-locals.highlight")
+    local draw = highlight.highlight_definitions
+    highlight.highlight_definitions = function(buf) (has_cursors() and highlight.clear_highlights or draw)(buf) end
 
     local clue = require("mini.clue")
-    local function trigger(key) return { mode = { "n", "x" }, keys = key } end
     clue.setup({
-        triggers = vim.list_extend(vim.tbl_map(trigger, { "<Leader>", "g", "z", "[", "]", "'", "`", '"', "<C-w>" }), {
-            { mode = "i", keys = "<C-x>" },
-            { mode = { "i", "c" }, keys = "<C-r>" },
-        }),
+        triggers = vim.tbl_map(function(key) return { mode = { "n", "x" }, keys = key } end,
+            { "<Leader>", "g", "z", "[", "]", "'", "`", '"', "<C-w>" }),
         clues = {
             vim.tbl_values(clue.gen_clues),
             { mode = { "n", "x" }, keys = "<Leader>b", desc = "+Buffer" },
             { mode = { "n", "x" }, keys = "<Leader>g", desc = "+Git" },
             { mode = { "n", "x" }, keys = "<Leader>x", desc = "Delete cursor" },
             { mode = { "n", "x" }, keys = "zq", desc = "Cursor at every {motion}" },
-            { mode = "n", keys = "gn", desc = "+Locals" },
             { mode = "n", keys = "gQ", desc = "Restore cursors" },
         },
     })
