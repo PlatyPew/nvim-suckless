@@ -2,7 +2,6 @@ vim.pack.add({
     { src = 'https://github.com/echasnovski/mini.nvim', version = 'stable' },
     'https://github.com/folke/flash.nvim',
     'https://github.com/nvim-treesitter/nvim-treesitter-textobjects',
-    'https://github.com/jake-stewart/multicursor.nvim',
     'https://github.com/folke/snacks.nvim',
     'https://github.com/chrisgrieser/nvim-spider',
     { src = 'https://github.com/PlatyPew/nvim-treesitter-locals', version = vim.version.range('*') },
@@ -10,106 +9,130 @@ vim.pack.add({
 
 vim.treesitter.query.add_directive('make-range!', function() end, { force = true })
 
-local function now(fn) fn() end
-local later = vim.schedule
+local queries = vim.fn.stdpath("data") .. "/site/queries/"
+if not vim.uv.fs_stat(queries .. "jsx/highlights.scm") then
+    vim.system({ "curl", "-fsSL", "--fail-early", "--remove-on-error", "--create-dirs", "-o", queries .. "#1/highlights.scm",
+        "https://raw.githubusercontent.com/romus204/tree-sitter-manager.nvim/966c28dbc68fc99c82c51a64b6ec37f420aab880/runtime/queries/{cpp,go,java,javascript,python,rust,tsx,typescript,zig,ecma,jsx}/highlights.scm" }):wait()
+end
+vim.api.nvim_create_autocmd({ "FileType", "LspAttach" }, { callback = function(a)
+    pcall(vim.treesitter.start, a.buf)
+end })
 
 local palette = { base00 = "#1e1e2e", base01 = "#181825", base02 = "#313244", base03 = "#45475a", base04 = "#585b70", base05 = "#cdd6f4", base06 = "#f5e0dc", base07 = "#b4befe", base08 = "#f38ba8", base09 = "#fab387", base0A = "#f9e2af", base0B = "#a6e3a1", base0C = "#94e2d5", base0D = "#89b4fa", base0E = "#cba6f7", base0F = "#f2cdcd"}
 
 local opt = vim.o
-local glo = vim.g
 local remap = vim.keymap.set
 
-now(function()
-    glo.mapleader = " "
-    glo.maplocalleader = "\\"
+local function has_cursors()
+    return #vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1, { limit = 1 }) > 0
+end
 
-    opt.cursorline = true
-    opt.encoding = "utf-8"
-    opt.expandtab = true
-    opt.list = true
-    opt.listchars = "tab:»·,trail:·,nbsp:·"
-    opt.mouse = "nvi"
-    opt.number = true
-    opt.relativenumber = true
-    opt.shiftwidth = 4
-    opt.showmode = false
-    opt.softtabstop = 4
-    opt.spelllang = "en_gb"
-    opt.splitbelow = true
-    opt.splitright = true
-    opt.tabstop = 4
-    opt.foldenable = false
-    opt.foldmethod = "expr"
-    opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
-    opt.updatetime = 50
-    opt.whichwrap = "b,s,<,>,h,l"
-    opt.wrap = true
-    opt.cmdheight = 0
-    opt.showcmdloc = "statusline"
-    opt.undodir = vim.fn.stdpath("cache") .. "/undotree"
-    opt.undofile = true
-end)
+require("mini.basics").setup({ mappings = { windows = true } })
+require("mini.base16").setup({ palette = palette })
+for _, name in ipairs({ "icons", "sessions", "statusline", "tabline", "files" }) do
+    require("mini." .. name).setup()
+end
+MiniIcons.mock_nvim_web_devicons()
 
-later(function()
+opt.expandtab = true
+opt.list = true
+opt.listchars = "tab:»·,trail:·,nbsp:·"
+opt.relativenumber = true
+opt.shiftwidth = 4
+opt.softtabstop = 4
+opt.spelllang = "en_gb"
+opt.tabstop = 4
+opt.foldenable = false
+opt.foldmethod = "expr"
+opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+opt.updatetime = 50
+opt.whichwrap = "b,s,<,>,h,l"
+opt.wrap = true
+opt.cmdheight = 0
+opt.showcmdloc = "statusline"
+opt.undodir = vim.fn.stdpath("cache") .. "/undotree"
+
+require("mini.completion").setup({
+    window = { info = { border = "double" }, signature = { border = "double" } },
+})
+vim.api.nvim_create_autocmd("FileType", {
+    pattern = "snacks_picker_input",
+    callback = function(args) vim.b[args.buf].minicompletion_disable = true end,
+})
+
+require("snacks").setup({
+    bigfile = {},
+    indent = {},
+    input = {},
+    notifier = {},
+    picker = {},
+    quickfile = {},
+    dashboard = {
+        preset = {
+            header = [[
+  ____             _    _               
+ / ___| _   _  ___| | _| | ___  ___ ___ 
+ \___ \| | | |/ __| |/ / |/ _ \/ __/ __|
+  ___) | |_| | (__|   <| |  __/\__ \__ \
+ |____/ \__,_|\___|_|\_\_|\___||___/___/]],
+        },
+        sections = {
+            { section = "header" },
+            { icon = " ", title = "Keymaps", section = "keys", indent = 2, padding = 1 },
+            { icon = " ", title = "Recent Files", section = "recent_files", indent = 2, padding = 1 },
+            { icon = " ", title = "Projects", section = "projects", indent = 2, padding = 1 },
+        },
+    },
+})
+
+vim.schedule(function()
+    for _, name in ipairs({ "align", "bracketed", "cursorword", "extra", "git", "splitjoin", "trailspace" }) do
+        require("mini." .. name).setup()
+    end
+    require("mini.move").setup({ mappings = { left = "H", down = "J", up = "K", right = "L" } })
+    require("mini.pairs").setup({ modes = { command = true } })
+    MiniIcons.tweak_lsp_kind()
+
     remap({ "n", "x" }, ";", ":")
     remap("n", "n", "nzzzv")
     remap("n", "N", "Nzzzv")
     remap("n", "<C-d>", "<C-d>zz")
     remap("n", "<C-u>", "<C-u>zz")
-    remap("x", "p", "pgvy")
+    remap("x", "p", "P")
     remap("i", ",", ",<C-g>u")
     remap("i", ".", ".<C-g>u")
-    remap({ "n", "x" }, "<Leader>y", '"+y')
-    remap({ "n", "x" }, "<Leader>Y", '"+y$')
+    remap({ "n", "x" }, "<Leader>y", '"+y', { desc = "Yank to clipboard" })
+    remap({ "n", "x" }, "<Leader>Y", '"+y$', { desc = "Yank line end to clipboard" })
     remap("v", "<", "<gv")
     remap("v", ">", ">gv")
     remap("t", "<C-Esc>", "<C-\\><C-n>")
 
-    remap("n", "i", function() return #vim.fn.getline(".") == 0 and [["_cc]] or "i" end, { expr = true })
+    remap("n", "i", function() return not has_cursors() and #vim.fn.getline(".") == 0 and [["_cc]] or "i" end, { expr = true })
     remap("i", "<Tab>", function() return vim.fn.pumvisible() == 1 and "<C-n>" or "<Tab>" end, { expr = true, noremap = true })
     remap("i", "<S-Tab>", function() return vim.fn.pumvisible() == 1 and "<C-p>" or "<S-Tab>" end, { expr = true, noremap = true })
 
     vim.api.nvim_create_user_command("W", "write !sudo tee %", {})
-end)
 
-now(function() require('mini.sessions').setup() end)
-now(function() require('mini.statusline').setup() end)
-now(function() require('mini.tabline').setup() end)
+    remap("n", "<Leader>o", function() MiniFiles.open() end, { desc = "File explorer" })
+    remap({ "n", "x" }, "<Leader>bq", function() Snacks.bufdelete() end, { desc = "Delete buffer" })
+    remap({ "n", "x" }, "<Leader>bQ", function() Snacks.bufdelete.other() end, { desc = "Delete other buffers" })
+    remap({ "n", "x" }, "<Leader>gb", function() Snacks.git.blame_line() end, { desc = "Blame line" })
+    remap({ "n", "x" }, "<Leader>u", function() Snacks.picker.undo() end, { desc = "Undo history" })
+    remap({ "n", "x" }, "<Leader>t", function() Snacks.terminal.toggle() end, { desc = "Terminal" })
+    remap({ "n", "x" }, "<C-p>", function() Snacks.picker.smart({ hidden = true }) end)
+    remap({ "n", "x" }, "<C-g>", function() Snacks.picker.grep({ hidden = true }) end)
 
-now(function()
-    require("mini.base16").setup({
-        palette = palette,
-    })
-end)
+    local git_log_cmd = [[Git log --pretty=format:\%h\ \%as\ │\ \%s --topo-order]]
+    remap("n", "<Leader>gS", "<Cmd>Git add -- %<CR>", { desc = "Stage file" })
+    remap("n", "<Leader>gR", "<Cmd>Git reset -- %<CR>", { desc = "Unstage file" })
+    remap("n", "<Leader>gc", "<Cmd>Git commit<CR>", { desc = "Commit" })
+    remap("n", "<Leader>gC", "<Cmd>Git commit --amend<CR>", { desc = "Amend commit" })
+    remap("n", "<Leader>gd", "<Cmd>Git diff<CR>", { desc = "Diff" })
+    remap("n", "<Leader>gD", "<Cmd>Git diff -- %<CR>", { desc = "Diff file" })
+    remap("n", "<Leader>gl", "<Cmd>" .. git_log_cmd .. "<CR>", { desc = "Log" })
+    remap("n", "<Leader>gL", "<Cmd>" .. git_log_cmd .. " --follow -- %<CR>", { desc = "Log file" })
+    remap("n", "<Leader>go", function() MiniDiff.toggle_overlay() end, { desc = "Toggle diff overlay" })
 
-now(function() require("mini.basics").setup({ mappings = { windows = true } }) end)
-
-now(function()
-    require('mini.files').setup()
-    remap("n", "<Leader>o", function() MiniFiles.open() end)
-end)
-
-now(function()
-    require('mini.icons').setup({
-        use_file_extension = function(ext, _)
-            local suf3, suf4 = ext:sub(-3), ext:sub(-4)
-            return suf3 ~= 'scm' and suf3 ~= 'txt' and suf3 ~= 'yml' and suf4 ~= 'json' and suf4 ~= 'yaml'
-        end,
-    })
-    MiniIcons.mock_nvim_web_devicons()
-    later(MiniIcons.tweak_lsp_kind)
-end)
-
-later(function() require("mini.align").setup() end)
-later(function() require("mini.bracketed").setup() end)
-later(function() require("mini.bracketed").setup() end)
-later(function() require("mini.cursorword").setup() end)
-later(function() require('mini.extra').setup() end)
-later(function() require('mini.hipatterns').setup() end)
-later(function() require('mini.splitjoin').setup() end)
-later(function() require('mini.trailspace').setup() end)
-
-later(function()
     local ai = require("mini.ai")
     local ts = ai.gen_spec.treesitter
     local fc = ai.gen_spec.function_call
@@ -136,186 +159,72 @@ later(function()
     })
 
     local move = require("nvim-treesitter-textobjects.move")
+    for key, query in pairs({ f = "@function.outer", o = { "@conditional.outer", "@loop.outer" } }) do
+        remap({ "n", "x", "o" }, "]" .. key, function() move.goto_next_start(query, "textobjects") end)
+        remap({ "n", "x", "o" }, "[" .. key, function() move.goto_previous_start(query, "textobjects") end)
+        remap({ "n", "x", "o" }, "]" .. key:upper(), function() move.goto_next_end(query, "textobjects") end)
+        remap({ "n", "x", "o" }, "[" .. key:upper(), function() move.goto_previous_end(query, "textobjects") end)
+    end
 
-    remap({ "n", "x", "o" }, "]f", function() move.goto_next_start("@function.outer", "textobjects") end)
-    remap({ "n", "x", "o" }, "]o", function() move.goto_next_start({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
-    remap({ "n", "x", "o" }, "]F", function() move.goto_next_end("@function.outer", "textobjects") end)
-    remap({ "n", "x", "o" }, "]O", function() move.goto_next_end({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
-    remap({ "n", "x", "o" }, "[f", function() move.goto_previous_start("@function.outer", "textobjects") end)
-    remap({ "n", "x", "o" }, "[o", function() move.goto_previous_start({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
-    remap({ "n", "x", "o" }, "[F", function() move.goto_previous_end("@function.outer", "textobjects") end)
-    remap({ "n", "x", "o" }, "[O", function() move.goto_previous_end({ "@conditional.outer", "@loop.outer" }, "textobjects") end)
-
-end)
-
-now(function()
-    require("mini.completion").setup({
-        window = {
-            info = { border = "double" },
-            signature = { border = "double" },
-        },
-    })
-
-    vim.api.nvim_create_autocmd("FileType", {
-        pattern = "snacks_picker_input",
-        callback = function(args) vim.b[args.buf].minicompletion_disable = true end,
-    })
-end)
-
-later(function()
     require("mini.diff").setup({
-        mappings = {
-            goto_first = '[G',
-            goto_prev = '[g',
-            goto_next = ']g',
-            goto_last = ']G',
-        },
-        view = {
-            style = "sign",
-            signs = { add = "█", change = "▒", delete = "" },
-        },
+        mappings = { goto_first = "[G", goto_prev = "[g", goto_next = "]g", goto_last = "]G" },
+        view = { style = "sign", signs = { add = "█", change = "▒", delete = "" } },
     })
-end)
 
-later(function()
-    require('mini.git').setup()
-
-    local git_log_cmd = [[Git log --pretty=format:\%h\ \%as\ │\ \%s --topo-order]]
-    remap("n", "<Leader>gS", "<Cmd>Git add -- %<CR>")
-    remap("n", "<Leader>gR", "<Cmd>Git reset -- %<CR>")
-    remap("n", "<Leader>gc", "<Cmd>Git commit<CR>")
-    remap("n", "<Leader>gC", "<Cmd>Git commit --amend<CR>")
-    remap("n", "<Leader>gd", "<Cmd>Git diff<CR>")
-    remap("n", "<Leader>gD", "<Cmd>Git diff -- %<CR>")
-    remap("n", "<Leader>gl", "<Cmd>" .. git_log_cmd .. "<CR>")
-    remap("n", "<Leader>gL", "<Cmd>" .. git_log_cmd .. " --follow -- %<CR>")
-    remap("n", "<Leader>go", function() MiniDiff.toggle_overlay() end)
-end)
-
-later(function()
-    require('mini.surround').setup({
-        mappings = {
-            add = "ys",
-            delete = "ds",
-            find = "",
-            find_left = "",
-            highlight = "",
-            replace = "cs",
-            update_n_lines = "",
-            suffix_last = "l",
-            suffix_next = "n",
-        },
+    local surroundings = {}
+    for left, right in ("()[]{}<>"):gmatch("(.)(.)") do
+        surroundings[left] = { output = { left = left, right = right } }
+        surroundings[right] = { output = { left = left .. " ", right = " " .. right } }
+    end
+    require("mini.surround").setup({
+        mappings = { add = "ys", delete = "ds", replace = "cs", find = "", find_left = "", highlight = "", suffix_last = "l", suffix_next = "n" },
         search_method = "cover_or_next",
-        custom_surroundings = {
-            ["("] = { output = { left = "(", right = ")" } },
-            [")"] = { output = { left = "( ", right = " )" } },
-            ["["] = { output = { left = "[", right = "]" } },
-            ["]"] = { output = { left = "[ ", right = " ]" } },
-            ["{"] = { output = { left = "{", right = "}" } },
-            ["}"] = { output = { left = "{ ", right = " }" } },
-            ["<"] = { output = { left = "<", right = ">" } },
-            [">"] = { output = { left = "< ", right = " >" } },
-        },
+        custom_surroundings = surroundings,
     })
-
     remap("x", "s", [[:<C-u>lua MiniSurround.add('visual')<CR>]], { silent = true })
     vim.keymap.del("x", "ys")
-end)
 
-later(function() require('mini.pairs').setup({ modes = { insert = true, command = true, terminal = false } }) end)
-later(function() require("mini.move").setup({ mappings = { left = "H", down = "J", up = "K", right = "L" } }) end)
-
-later(function()
+    require("flash").setup({ modes = { char = { enabled = false } } })
     local hl = vim.api.nvim_set_hl
     hl(0, "FlashBackdrop", { fg = palette.base04 })
     hl(0, "FlashLabel", { fg = palette.base08, bg = palette.base00, bold = true })
     hl(0, "FlashMatch", { fg = palette.base07, bg = palette.base00 })
     hl(0, "FlashCurrent", { fg = palette.base09, bg = palette.base00 })
-    hl(0, "FlashPrompt", { link = "NormalFloat" })
+    hl(0, "TSDefinitionUsage", { underline = true })
+    remap({ "n", "x" }, "<CR>", function()
+        local native = vim.bo.buftype == "quickfix" or vim.fn.getcmdwintype() ~= ""
+        return native and "<CR>" or "<Cmd>lua require('flash').jump()<CR>"
+    end, { expr = true })
 
-    remap({ "n", "x" }, "<CR>", function() require("flash").jump() end)
-end)
+    for _, motion in ipairs({ "w", "e", "b", "ge" }) do
+        remap({ "n", "o", "x" }, motion, "<Cmd>lua require('spider').motion('" .. motion .. "')<CR>")
+    end
+    remap("o", "w", function() return has_cursors() and vim.v.operator == "c" and "w" or "<Cmd>lua require('spider').motion('w')<CR>" end, { expr = true })
 
-later(function()
-    local mc = require("multicursor-nvim")
-    mc.setup()
-
-    remap({"n", "v"}, "<A-up>", function() mc.lineAddCursor(-1) end)
-    remap({"n", "v"}, "<A-down>", function() mc.lineAddCursor(1) end)
-    remap({"n", "v"}, "<A-S-up>", function() mc.lineSkipCursor(-1) end)
-    remap({"n", "v"}, "<A-S-down>", function() mc.lineSkipCursor(1) end)
-    remap({"n", "v"}, "<A-left>", mc.prevCursor)
-    remap({"n", "v"}, "<A-right>", mc.nextCursor)
-
-    remap({"n", "v"}, "<C-n>", function() mc.matchAddCursor(1) end)
-    remap({"n", "v"}, "<C-q>", function() mc.matchSkipCursor(1) end)
-
-    remap({"n", "v"}, "<leader>x", mc.deleteCursor)
-    remap("n", "<c-leftmouse>", mc.handleMouse)
-
-    remap("n", "<esc>", function()
-        if not mc.cursorsEnabled() then
-            mc.enableCursors()
-        elseif mc.hasCursors() then
-            mc.clearCursors()
-        else
-        end
-    end)
-
-    remap("x", "I", "<Esc>`<i")
-    remap("v", "M", mc.matchCursors)
-end)
-
-now(function()
-    require("snacks").setup({
-        bigfile = { enabled = true },
-        bufdelete = { enabled = true },
-        dashboard = {
-            enabled = true,
-            preset = {
-                header = [[
-  ____             _    _               
- / ___| _   _  ___| | _| | ___  ___ ___ 
- \___ \| | | |/ __| |/ / |/ _ \/ __/ __|
-  ___) | |_| | (__|   <| |  __/\__ \__ \
- |____/ \__,_|\___|_|\_\_|\___||___/___/]],
-            },
-            sections = {
-                { section = "header" },
-                { icon = " ", title = "Keymaps", section = "keys", indent = 2, padding = 1 },
-                { icon = " ", title = "Recent Files", section = "recent_files", indent = 2, padding = 1 },
-                { icon = " ", title = "Projects", section = "projects", indent = 2, padding = 1 },
-            }
-        },
-        git = { enabled = true },
-        indent = { enabled = true },
-        input = { enabled = true },
-        notifier = { enabled = true },
-        picker = { enabled = true },
-        quickfile = { enabled = true },
-        terminal = { enabled = true },
-    })
-
-    remap({ "n", "x" }, "<Leader>bq", function() Snacks.bufdelete() end)
-    remap({ "n", "x" }, "<Leader>bQ", function() Snacks.bufdelete.other() end)
-    remap({ "n", "x" }, "<Leader>gb", function() Snacks.git.blame_line() end)
-
-    remap({ "n", "x" }, "<C-p>", function() Snacks.picker.smart({ hidden = true }) end)
-    remap({ "n", "x" }, "<C-g>", function() Snacks.picker.grep({ hidden = true }) end)
-    remap({ "n", "x" }, "<Leader>u", function() Snacks.picker.undo() end)
-
-    remap({ "n", "x" }, "<Leader>t", function() Snacks.terminal.toggle() end)
-end)
-
-later(function()
-    remap({ "n", "o", "x" }, "w", function() require("spider").motion("w") end)
-    remap({ "n", "o", "x" }, "e", function() require("spider").motion("e") end)
-    remap({ "n", "o", "x" }, "b", function() require("spider").motion("b") end)
-    remap({ "n", "o", "x" }, "ge", function() require("spider").motion("ge") end)
-end)
-
-later(function()
-    vim.api.nvim_set_hl(0, "TSDefinitionUsage", { underline = true })
+    local noh = "<Cmd>nohlsearch<CR>"
+    for lhs, rhs in pairs({
+        ["<A-up>"] = "1Qk1q=",
+        ["<A-down>"] = "1Qj1q=",
+        ["<A-S-up>"] = "2q=k1q=",
+        ["<A-S-down>"] = "2q=j1q=",
+        ["<A-left>"] = "1Q[C2Q1q=",
+        ["<A-right>"] = "1Q]C2Q1q=",
+        ["<Leader>x"] = "2q=]C2Q1q=",
+        ["<C-q>"] = "2q=n1q=" .. noh,
+    }) do
+        remap("n", lhs, rhs)
+        remap("x", lhs, "<Esc>" .. rhs)
+    end
+    remap("n", "<C-n>", function()
+        local continue = has_cursors() and vim.fn.searchcount().exact_match == 1
+        return (continue and "2q=1Qn1q=" or "2q=*N1Qn1q=") .. noh
+    end, { expr = true })
+    remap("x", "<C-n>", "*N1Qn1q=" .. noh, { remap = true })
+    remap("x", "M", function()
+        vim.api.nvim_create_autocmd("CmdlineLeave", { once = true, callback = function() vim.schedule(vim.cmd.nohlsearch) end })
+        return "1q=zq/"
+    end, { expr = true })
+    remap("n", "<Esc>", "<C-c>2q=", { remap = true })
 
     require("nvim-treesitter-locals").setup({
         lsp = true,
@@ -327,9 +236,28 @@ later(function()
             goto_definition = "gnd",
             goto_declaration = "gnD",
             goto_implementation = "gni",
+            goto_type_definition = "gnt",
             find_references_xref = "gnx",
             goto_next_usage = "]]",
             goto_previous_usage = "[[",
+        },
+    })
+
+    local clue = require("mini.clue")
+    local function trigger(key) return { mode = { "n", "x" }, keys = key } end
+    clue.setup({
+        triggers = vim.list_extend(vim.tbl_map(trigger, { "<Leader>", "g", "z", "[", "]", "'", "`", '"', "<C-w>" }), {
+            { mode = "i", keys = "<C-x>" },
+            { mode = { "i", "c" }, keys = "<C-r>" },
+        }),
+        clues = {
+            vim.tbl_values(clue.gen_clues),
+            { mode = { "n", "x" }, keys = "<Leader>b", desc = "+Buffer" },
+            { mode = { "n", "x" }, keys = "<Leader>g", desc = "+Git" },
+            { mode = { "n", "x" }, keys = "<Leader>x", desc = "Delete cursor" },
+            { mode = { "n", "x" }, keys = "zq", desc = "Cursor at every {motion}" },
+            { mode = "n", keys = "gn", desc = "+Locals" },
+            { mode = "n", keys = "gQ", desc = "Restore cursors" },
         },
     })
 end)
